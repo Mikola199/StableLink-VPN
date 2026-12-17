@@ -50,3 +50,11 @@
 - [x] Add manual workflow dispatch, least-privilege read-only repository permission and concurrency cancellation
 - [x] Add job timeout and upload LCOV coverage as a short-lived artifact
 - [ ] Confirm a green run on GitHub Actions (not verifiable from this local workspace)
+
+
+## Stage 5 — локальные предпочтения
+- [x] Добавить локальное сохранение безопасных UI-предпочтений
+- [x] Добавить переключатели компактной раскладки и уменьшения анимации
+- [x] Обрабатывать ошибки чтения/записи с возвратом переключателя к предыдущему значению
+- [x] Добавить тесты хранилища и экрана настроек
+- [ ] Запустить `dart format`, `flutter analyze` и `flutter test` в окружении с Flutter SDK
