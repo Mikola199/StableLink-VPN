@@ -1,0 +1,33 @@
+# Roadmap
+
+## Phase 0 — scaffold
+- Flutter app shell
+- Domain models and platform interface
+- CI checks
+
+## Phase 1 — subscriptions and node list
+- Secure subscription fetch
+- Supported-format parser
+- Node normalization and validation
+- Local persistence
+
+## Phase 2 — first real platform
+- Choose Windows as first integration target
+- Bundle verified sing-box binary
+- TUN lifecycle and permissions
+- Connect/disconnect and redacted logs
+
+## Phase 3 — Android
+- VPNService permission flow
+- sing-box Android integration
+- Lifecycle, battery and network-change handling
+
+## Phase 4 — diagnostics
+- Tunnel-aware DNS/HTTPS/TCP probes
+- Latency and failure history
+- No fabricated metrics
+
+## Phase 5 — recovery
+- Node scoring
+- Hysteresis and cooldown
+- Automatic failover with explicit user settings
