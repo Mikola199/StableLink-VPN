@@ -5,7 +5,8 @@
 - [x] Domain models and platform interface
 - [x] Connection lifecycle controller with explicit error states
 - [x] Controller tests using a fake platform adapter
-- [ ] CI checks on a machine with Flutter SDK
+- [x] CI workflow runs on `main` and `master`, supports manual dispatch, formatting, analysis, tests and short-lived coverage artifact
+- [ ] Execute CI on GitHub with Flutter SDK and resolve any reported failures
 
 ## Phase 1 — subscriptions and node list
 - Secure subscription fetch
@@ -42,3 +43,10 @@
 - [x] Replace the settings placeholder with a read-only settings/status page
 - [x] Clearly label unimplemented engine, import, storage and platform integration
 - [x] Add widget coverage for settings content and navigation
+
+
+## CI hardening milestone
+- [x] Correct branch filters so the current `master` branch is covered as well as `main`
+- [x] Add manual workflow dispatch, least-privilege read-only repository permission and concurrency cancellation
+- [x] Add job timeout and upload LCOV coverage as a short-lived artifact
+- [ ] Confirm a green run on GitHub Actions (not verifiable from this local workspace)
