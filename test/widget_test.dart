@@ -31,4 +31,15 @@ void main() {
     );
     expect(find.text('Подключено'), findsNothing);
   });
+  testWidgets('opens the settings page from the home screen', (tester) async {
+    await tester.pumpWidget(const StableLinkApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Настройки'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Настройки'), findsOneWidget);
+    expect(find.text('Конфиденциальность'), findsOneWidget);
+  });
+
 }

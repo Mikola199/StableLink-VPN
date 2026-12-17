@@ -36,3 +36,9 @@
 - Node scoring
 - Hysteresis and cooldown
 - Automatic failover with explicit user settings
+
+
+## UI transparency milestone
+- [x] Replace the settings placeholder with a read-only settings/status page
+- [x] Clearly label unimplemented engine, import, storage and platform integration
+- [x] Add widget coverage for settings content and navigation

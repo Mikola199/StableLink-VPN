@@ -7,6 +7,7 @@ import '../../core/models/connection_state.dart';
 import '../../core/models/vpn_node.dart';
 import '../../core/platform/platform_vpn.dart';
 import '../../core/platform/vpn_platform.dart';
+import '../settings/settings_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.vpnPlatform});
@@ -74,9 +75,11 @@ class _HomePageState extends State<HomePage> {
         centerTitle: false,
         actions: [
           IconButton(
-            tooltip: 'Настройки — скоро',
-            onPressed: () => _showMessage(
-              'Раздел настроек будет добавлен на следующем этапе.',
+            tooltip: 'Настройки',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsPage(),
+              ),
             ),
             icon: const Icon(Icons.settings_outlined),
           ),
