@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../diagnostics/app_error_reporter.dart';
 import '../models/connection_state.dart';
 import '../models/vpn_node.dart';
 import '../platform/vpn_platform.dart';
@@ -9,9 +10,12 @@ import '../platform/vpn_platform.dart';
 /// Coordinates VPN lifecycle operations without exposing platform details to UI.
 /// The app reports an active tunnel only after the platform emits `connected`.
 class VpnController extends ChangeNotifier {
-  VpnController({required VpnPlatform platform}) : _platform = platform;
+  VpnController({required VpnPlatform platform, AppErrorReporter? errorReporter})
+      : _platform = platform,
+        _errorReporter = errorReporter;
 
   final VpnPlatform _platform;
+  final AppErrorReporter? _errorReporter;
 
   StreamSubscription<VpnConnectionState>? _stateSubscription;
   Future<void>? _initialization;
@@ -55,6 +59,7 @@ class VpnController extends ChangeNotifier {
       _handlePlatformState,
       onError: (Object error, StackTrace stackTrace) {
         _setError('Потеряна связь с системной VPN-службой.');
+        unawaited(_errorReporter?.platformStreamFailed() ?? Future<void>.value());
       },
     );
 
@@ -66,6 +71,7 @@ class VpnController extends ChangeNotifier {
       }
     } catch (_) {
       _setError('Не удалось подготовить VPN-службу.');
+      await _errorReporter?.platformInitializationFailed();
     } finally {
       _initialization = null;
     }
@@ -95,6 +101,7 @@ class VpnController extends ChangeNotifier {
           ? 'VPN-движок ещё не подключён к приложению.'
           : 'Не удалось запустить VPN-соединение.';
       _setError(message);
+      await _errorReporter?.connectionRequestFailed();
     }
   }
 
@@ -110,6 +117,7 @@ class VpnController extends ChangeNotifier {
       _setState(VpnConnectionState.disconnected);
     } catch (_) {
       _setError('Не удалось корректно остановить VPN-соединение.');
+      await _errorReporter?.disconnectionRequestFailed();
     }
   }
 

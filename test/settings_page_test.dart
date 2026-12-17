@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stablelink_vpn/core/preferences/app_preferences.dart';
+import 'package:stablelink_vpn/core/diagnostics/local_event_log.dart';
 import 'package:stablelink_vpn/features/settings/settings_page.dart';
 
 void main() {
@@ -40,4 +41,20 @@ void main() {
 
     expect(await preferences.loadCompactLayout(), isTrue);
   });
+
+  testWidgets('shows and clears the local diagnostic journal', (tester) async {
+    final log = LocalEventLog();
+    await log.record(DiagnosticEventCode.appStarted);
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsPage(preferences: AppPreferences(), eventLog: log)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Приложение запущено'), findsOneWidget);
+    await tester.tap(find.byTooltip('Очистить журнал'));
+    await tester.pumpAndSettle();
+    expect(find.text('Записей пока нет'), findsOneWidget);
+    expect(await log.readEvents(), isEmpty);
+  });
+
 }

@@ -58,3 +58,12 @@
 - [x] Обрабатывать ошибки чтения/записи с возвратом переключателя к предыдущему значению
 - [x] Добавить тесты хранилища и экрана настроек
 - [ ] Запустить `dart format`, `flutter analyze` и `flutter test` в окружении с Flutter SDK
+
+
+## Stage 6 — local diagnostics
+- [x] Add bounded local event journal (100 entries / 14 days)
+- [x] Store fixed event codes and timestamps only; never persist exception text or stack traces
+- [x] Add central error reporter that cannot interrupt the main app flow
+- [x] Expose local journal read/clear controls in Settings
+- [x] Add unit tests for retention, cap, clear and safe event schema
+- [ ] Run Flutter formatter, analyzer and test suite in an environment with Flutter SDK

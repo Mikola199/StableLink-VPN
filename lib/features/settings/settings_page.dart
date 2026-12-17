@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../core/preferences/app_preferences.dart';
+import '../../core/diagnostics/app_error_reporter.dart';
+import '../../core/diagnostics/local_event_log.dart';
 
 /// Settings page for presentation preferences and implementation transparency.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.preferences});
+  const SettingsPage({super.key, this.preferences, this.eventLog});
 
   final AppPreferences? preferences;
+  final LocalEventLog? eventLog;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -14,6 +17,9 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late final AppPreferences _preferences;
+  late final LocalEventLog _eventLog;
+  late final AppErrorReporter _errorReporter;
+  List<DiagnosticEvent> _events = const [];
   bool _isLoading = true;
   bool _compactLayout = false;
   bool _reduceMotion = false;
@@ -23,7 +29,10 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _preferences = widget.preferences ?? AppPreferences();
+    _eventLog = widget.eventLog ?? LocalEventLog();
+    _errorReporter = AppErrorReporter(_eventLog);
     _loadPreferences();
+    _loadEvents();
   }
 
   Future<void> _loadPreferences() async {
@@ -44,6 +53,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _isLoading = false;
         _storageError = 'Не удалось загрузить настройки устройства.';
       });
+      await _errorReporter.preferencesLoadFailed();
     }
   }
 
@@ -76,7 +86,22 @@ class _SettingsPageState extends State<SettingsPage> {
         }
         _storageError = 'Не удалось сохранить настройку. Изменение отменено.';
       });
+      await _errorReporter.preferencesSaveFailed();
     }
+  }
+
+  Future<void> _loadEvents() async {
+    try {
+      final events = await _eventLog.readEvents();
+      if (mounted) setState(() => _events = events);
+    } catch (_) {
+      // The diagnostics panel is optional and must not break settings.
+    }
+  }
+
+  Future<void> _clearEvents() async {
+    await _eventLog.clear();
+    if (mounted) setState(() => _events = const []);
   }
 
   @override
@@ -141,6 +166,27 @@ class _SettingsPageState extends State<SettingsPage> {
             value: 'Не реализована',
             icon: Icons.pending_outlined,
           ),
+          const Divider(),
+          const _SectionTitle('Диагностика устройства'),
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: const Text('Локальный журнал'),
+            subtitle: Text('Событий: ${_events.length}. Хранение до 14 дней, максимум 100 записей.'),
+            trailing: IconButton(
+              tooltip: 'Очистить журнал',
+              onPressed: _events.isEmpty ? null : _clearEvents,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ),
+          if (_events.isEmpty)
+            const ListTile(title: Text('Записей пока нет'))
+          else
+            ..._events.take(10).map((event) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text(event.displayLabel),
+                  subtitle: Text(event.timestamp.toLocal().toString()),
+                )),
           const Divider(),
           const _SectionTitle('Конфиденциальность'),
           const ListTile(
