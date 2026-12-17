@@ -1,37 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../../core/controller/vpn_controller.dart';
+import '../../core/models/connection_state.dart';
 import '../../core/models/vpn_node.dart';
+import '../../core/platform/platform_vpn.dart';
+import '../../core/platform/vpn_platform.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.vpnPlatform});
+
+  /// Optional injection point for platform adapters and deterministic tests.
+  final VpnPlatform? vpnPlatform;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  bool _isConnected = false;
+  late final VpnController _controller;
   String _selectedNodeId = 'ee-tallinn-01';
 
   final List<VpnNode> _demoNodes = const [
     VpnNode(
       id: 'ee-tallinn-01',
-      name: 'Estonia · Tallinn',
+      name: 'Эстония · Таллин',
       protocol: 'VLESS / sing-box',
       region: 'EE',
     ),
     VpnNode(
       id: 'de-frankfurt-01',
-      name: 'Germany · Frankfurt',
+      name: 'Германия · Франкфурт',
       protocol: 'VLESS / sing-box',
       region: 'DE',
     ),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _controller = VpnController(
+      platform: widget.vpnPlatform ?? PlatformVpn(),
+    )..addListener(_onControllerChanged);
+    unawaited(_controller.initialize());
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onControllerChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final selected = _demoNodes.firstWhere(
-      (node) => node.id == _selectedNodeId,
+    final VpnNode selected = _demoNodes.firstWhere(
+      (VpnNode node) => node.id == _selectedNodeId,
     );
+    final bool isConnected =
+        _controller.state == VpnConnectionState.connected;
 
     return Scaffold(
       appBar: AppBar(
@@ -40,7 +75,9 @@ class _HomePageState extends State<HomePage> {
         actions: [
           IconButton(
             tooltip: 'Настройки — скоро',
-            onPressed: () => _showMessage('Раздел настроек будет добавлен позже.'),
+            onPressed: () => _showMessage(
+              'Раздел настроек будет добавлен на следующем этапе.',
+            ),
             icon: const Icon(Icons.settings_outlined),
           ),
         ],
@@ -53,24 +90,32 @@ class _HomePageState extends State<HomePage> {
             children: [
               const SizedBox(height: 18),
               Icon(
-                _isConnected ? Icons.shield : Icons.shield_outlined,
+                isConnected ? Icons.shield : Icons.shield_outlined,
                 size: 76,
-                color: _isConnected ? Colors.greenAccent : Colors.blueAccent,
+                color: isConnected ? Colors.greenAccent : Colors.blueAccent,
               ),
               const SizedBox(height: 16),
               Text(
-                _isConnected ? 'Подключено (демо)' : 'Не подключено',
+                _statusTitle(_controller.state),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
-                'Это интерфейсный прототип. VPN-туннель пока не создаётся.',
+                _statusDescription(_controller.state),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white70,
                     ),
               ),
+              if (_controller.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _controller.errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.orangeAccent),
+                ),
+              ],
               const SizedBox(height: 28),
               Card(
                 child: Padding(
@@ -78,7 +123,7 @@ class _HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Выбранный сервер'),
+                      const Text('Демонстрационные узлы'),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
                         value: _selectedNodeId,
@@ -88,15 +133,15 @@ class _HomePageState extends State<HomePage> {
                         ),
                         items: _demoNodes
                             .map(
-                              (node) => DropdownMenuItem(
+                              (VpnNode node) => DropdownMenuItem<String>(
                                 value: node.id,
                                 child: Text(node.name),
                               ),
                             )
                             .toList(),
-                        onChanged: _isConnected
+                        onChanged: _controller.isBusy || isConnected
                             ? null
-                            : (value) {
+                            : (String? value) {
                                 if (value != null) {
                                   setState(() => _selectedNodeId = value);
                                 }
@@ -107,15 +152,20 @@ class _HomePageState extends State<HomePage> {
                         selected.protocol,
                         style: const TextStyle(color: Colors.white60),
                       ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Это тестовые записи, а не адреса действующих VPN-серверов.',
+                        style: TextStyle(color: Colors.white60),
+                      ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
-                onPressed: () => _showMessage(
-                  'Демо-кнопка: интеграция sing-box ещё не выполнена.',
-                ),
+                onPressed: _controller.isBusy || isConnected
+                    ? null
+                    : () => unawaited(_controller.connect(selected)),
                 icon: const Icon(Icons.power_settings_new),
                 label: const Text('Подключить'),
                 style: FilledButton.styleFrom(
@@ -124,8 +174,19 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
+                onPressed: _controller.canDisconnect && !_controller.isBusy
+                    ? () => unawaited(_controller.disconnect())
+                    : null,
+                icon: const Icon(Icons.power_off_outlined),
+                label: const Text('Отключить'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
                 onPressed: () => _showMessage(
-                  'Импорт подписок будет реализован после добавления безопасного parser.',
+                  'Импорт подписок появится после реализации безопасного парсера.',
                 ),
                 icon: const Icon(Icons.add_link),
                 label: const Text('Добавить подписку'),
@@ -137,12 +198,12 @@ class _HomePageState extends State<HomePage> {
               const _InfoTile(
                 icon: Icons.speed,
                 title: 'Диагностика',
-                subtitle: 'Задержка, DNS и HTTPS — появятся после интеграции движка',
+                subtitle: 'Задержка, DNS и HTTPS — после интеграции VPN-движка',
               ),
               const _InfoTile(
                 icon: Icons.autorenew,
                 title: 'Автовосстановление',
-                subtitle: 'Планируется для следующего этапа MVP',
+                subtitle: 'Планируется после реализации и тестирования туннеля',
               ),
             ],
           ),
@@ -150,6 +211,29 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  String _statusTitle(VpnConnectionState state) => switch (state) {
+        VpnConnectionState.disconnected => 'Не подключено',
+        VpnConnectionState.preparing => 'Подготовка',
+        VpnConnectionState.connecting => 'Подключение',
+        VpnConnectionState.connected => 'Подключено',
+        VpnConnectionState.reconnecting => 'Восстановление соединения',
+        VpnConnectionState.disconnecting => 'Отключение',
+        VpnConnectionState.error => 'Ошибка подключения',
+      };
+
+  String _statusDescription(VpnConnectionState state) => switch (state) {
+        VpnConnectionState.disconnected =>
+          'Туннель не активен. В текущей сборке сетевой движок ещё не подключён.',
+        VpnConnectionState.preparing => 'Подготовка платформенной VPN-службы.',
+        VpnConnectionState.connecting => 'Ожидание подтверждения от VPN-службы.',
+        VpnConnectionState.connected =>
+          'VPN-служба подтвердила активное соединение.',
+        VpnConnectionState.reconnecting => 'Попытка восстановить соединение.',
+        VpnConnectionState.disconnecting => 'Остановка VPN-соединения.',
+        VpnConnectionState.error =>
+          'Соединение не установлено. Проверьте сообщение об ошибке ниже.',
+      };
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(

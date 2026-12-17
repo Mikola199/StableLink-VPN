@@ -23,3 +23,7 @@ Use independent DNS and HTTPS/TCP probes through the tunnel. Do not treat ICMP p
 
 ## Failover
 Initial MVP: manual node selection. Later: candidate scoring, failure confirmation, cooldown, fallback and recovery. Warm standby is out of MVP because simultaneous tunnels and route/DNS management require additional platform-specific engineering.
+
+
+## ADR-004: Connection state is platform-confirmed
+The UI must never infer `connected` from a button press or a successful process launch. Only a `connected` event from the platform adapter may put the controller into the connected state. Adapter errors are exposed as safe, user-facing messages; raw exceptions and imported credentials must not be shown or logged.

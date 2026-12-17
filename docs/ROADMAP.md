@@ -1,9 +1,11 @@
 # Roadmap
 
 ## Phase 0 — scaffold
-- Flutter app shell
-- Domain models and platform interface
-- CI checks
+- [x] Flutter app shell
+- [x] Domain models and platform interface
+- [x] Connection lifecycle controller with explicit error states
+- [x] Controller tests using a fake platform adapter
+- [ ] CI checks on a machine with Flutter SDK
 
 ## Phase 1 — subscriptions and node list
 - Secure subscription fetch
