@@ -27,3 +27,6 @@ Initial MVP: manual node selection. Later: candidate scoring, failure confirmati
 
 ## ADR-004: Connection state is platform-confirmed
 The UI must never infer `connected` from a button press or a successful process launch. Only a `connected` event from the platform adapter may put the controller into the connected state. Adapter errors are exposed as safe, user-facing messages; raw exceptions and imported credentials must not be shown or logged.
+
+## ADR-005: sing-box preflight is diagnostics-only
+The first engine integration step may inspect a locally installed sing-box binary with `version` and validate a local configuration with `check -c`. It must not start `run`, install a driver, request elevation, or alter routes/DNS. Process invocation uses an executable path and argument array with shell execution disabled. Raw command output is not surfaced or logged because diagnostics can contain local paths or configuration details. The `check` command is not treated as a complete semantic validator; the app must independently validate required fields and references before any future start operation.

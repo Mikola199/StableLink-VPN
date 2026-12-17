@@ -14,10 +14,13 @@
 - Local persistence
 
 ## Phase 2 — first real platform
-- Choose Windows as first integration target
-- Bundle verified sing-box binary
-- TUN lifecycle and permissions
-- Connect/disconnect and redacted logs
+- [x] Add isolated sing-box preflight diagnostics (`version`, `check -c` only)
+- [ ] Choose and document a pinned stable sing-box release
+- [ ] Bundle a checksum-verified sing-box binary
+- [ ] Add application-level schema and semantic config validation
+- [ ] Implement a Windows-specific platform adapter and permission flow
+- [ ] Implement tunnel lifecycle, DNS/route safety and redacted logs
+- [ ] Add OS-level confirmation that the tunnel is genuinely active
 
 ## Phase 3 — Android
 - VPNService permission flow
