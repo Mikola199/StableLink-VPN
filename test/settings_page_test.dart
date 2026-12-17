@@ -67,6 +67,7 @@ void main() {
 
     expect(settingsList().padding, const EdgeInsets.all(12));
     expect(densityTheme().data.dense, isTrue);
+    expect(densityTheme().data.visualDensity, VisualDensity.standard);
     expect(await preferences.loadCompactLayout(), isTrue);
   });
 
@@ -85,6 +86,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Записей пока нет'), findsOneWidget);
     expect(await log.readEvents(), isEmpty);
+  });
+
+  testWidgets('notifies the application when reduced motion is changed',
+      (tester) async {
+    final preferences = AppPreferences();
+    bool? notifiedValue;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          preferences: preferences,
+          onReduceMotionChanged: (value) => notifiedValue = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Уменьшить анимацию'));
+    await tester.pumpAndSettle();
+
+    expect(await preferences.loadReduceMotion(), isTrue);
+    expect(notifiedValue, isTrue);
+  });
+
+  testWidgets('settings content exposes semantic section headers',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsPage(preferences: AppPreferences())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.text('Внешний вид и доступность')).flags,
+      contains(SemanticsFlag.isHeader),
+    );
   });
 
 }

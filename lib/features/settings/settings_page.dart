@@ -6,10 +6,16 @@ import '../../core/diagnostics/local_event_log.dart';
 
 /// Settings page for presentation preferences and implementation transparency.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.preferences, this.eventLog});
+  const SettingsPage({
+    super.key,
+    this.preferences,
+    this.eventLog,
+    this.onReduceMotionChanged,
+  });
 
   final AppPreferences? preferences;
   final LocalEventLog? eventLog;
+  final ValueChanged<bool>? onReduceMotionChanged;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -75,6 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
         await _preferences.setCompactLayout(value);
       } else {
         await _preferences.setReduceMotion(value);
+        widget.onReduceMotionChanged?.call(value);
       }
     } catch (_) {
       if (!mounted) return;
@@ -115,121 +122,126 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
-      body: ListTileTheme(
-        data: ListTileThemeData(
-          dense: _compactLayout,
-          visualDensity: _compactLayout
-              ? VisualDensity.compact
-              : VisualDensity.standard,
-        ),
-        child: ListView(
-          padding: EdgeInsets.all(_compactLayout ? 12 : 20),
-          children: [
-            const _SectionTitle('Приложение'),
-            const ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('StableLink VPN'),
-              subtitle: Text('Версия 0.1.0 · предварительная сборка'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListTileTheme(
+            data: ListTileThemeData(
+              dense: _compactLayout,
+              // Keep the standard tap-target height in compact mode.
+              visualDensity: VisualDensity.standard,
             ),
-            const Divider(),
-            const _SectionTitle('Внешний вид и доступность'),
-            if (_isLoading)
-              const LinearProgressIndicator()
-            else ...[
-              SwitchListTile(
-                secondary: const Icon(Icons.view_agenda_outlined),
-                title: const Text('Компактный интерфейс'),
-                subtitle: const Text(
-                  'Сокращает вертикальные отступы в настройках.',
+            child: ListView(
+              padding: EdgeInsets.all(_compactLayout ? 12 : 20),
+              children: [
+                const _SectionTitle('Приложение'),
+                const ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text('StableLink VPN'),
+                  subtitle: Text('Версия 0.1.0 · предварительная сборка'),
                 ),
-                value: _compactLayout,
-                onChanged: (value) =>
-                    _updatePreference(value: value, compact: true),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.motion_photos_off_outlined),
-                title: const Text('Уменьшить анимацию'),
-                subtitle: const Text(
-                  'Сохраняет предпочтение для последующих экранов.',
-                ),
-                value: _reduceMotion,
-                onChanged: (value) =>
-                    _updatePreference(value: value, compact: false),
-              ),
-            ],
-            if (_storageError != null)
-              ListTile(
-                leading: const Icon(Icons.warning_amber_outlined),
-                title: Text(_storageError!),
-              ),
-            const Divider(),
-            const _SectionTitle('Состояние функций'),
-            const _StatusRow(
-              title: 'Сетевой движок',
-              value: 'Не подключён',
-              icon: Icons.pause_circle_outline,
-            ),
-            const _StatusRow(
-              title: 'Импорт конфигураций',
-              value: 'Не реализован',
-              icon: Icons.pending_outlined,
-            ),
-            const _StatusRow(
-              title: 'Локальное хранилище секретов',
-              value: 'Не реализовано',
-              icon: Icons.pending_outlined,
-            ),
-            const _StatusRow(
-              title: 'Системная интеграция',
-              value: 'Не реализована',
-              icon: Icons.pending_outlined,
-            ),
-            const Divider(),
-            const _SectionTitle('Диагностика устройства'),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('Локальный журнал'),
-              subtitle: Text(
-                'Событий: ${_events.length}. Хранение до 14 дней, максимум 100 записей.',
-              ),
-              trailing: IconButton(
-                tooltip: 'Очистить журнал',
-                onPressed: _events.isEmpty ? null : _clearEvents,
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ),
-            if (_events.isEmpty)
-              const ListTile(title: Text('Записей пока нет'))
-            else
-              ..._events.take(10).map(
-                    (event) => ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.event_note_outlined),
-                      title: Text(event.displayLabel),
-                      subtitle: Text(event.timestamp.toLocal().toString()),
+                const Divider(),
+                const _SectionTitle('Внешний вид и доступность'),
+                if (_isLoading)
+                  const LinearProgressIndicator()
+                else ...[
+                  SwitchListTile(
+                    secondary: const Icon(Icons.view_agenda_outlined),
+                    title: const Text('Компактный интерфейс'),
+                    subtitle: const Text(
+                      'Сокращает вертикальные отступы в настройках.',
                     ),
+                    value: _compactLayout,
+                    onChanged: (value) =>
+                        _updatePreference(value: value, compact: true),
                   ),
-            const Divider(),
-            const _SectionTitle('Конфиденциальность'),
-            const ListTile(
-              leading: Icon(Icons.lock_outline),
-              title: Text('Не добавляйте секреты в отчёты и логи'),
-              subtitle: Text(
-                'Ссылки подписок, пароли, UUID и приватные ключи '
-                'нельзя публиковать или помещать в репозиторий.',
-              ),
-              isThreeLine: true,
+                  SwitchListTile(
+                    secondary: const Icon(Icons.motion_photos_off_outlined),
+                    title: const Text('Уменьшить анимацию'),
+                    subtitle: const Text(
+                      'Отключает анимацию переходов между экранами. '
+                      'Также учитывается настройка устройства.',
+                    ),
+                    value: _reduceMotion,
+                    onChanged: (value) =>
+                        _updatePreference(value: value, compact: false),
+                  ),
+                ],
+                if (_storageError != null)
+                  ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: Text(_storageError!),
+                  ),
+                const Divider(),
+                const _SectionTitle('Состояние функций'),
+                const _StatusRow(
+                  title: 'Сетевой движок',
+                  value: 'Не подключён',
+                  icon: Icons.pause_circle_outline,
+                ),
+                const _StatusRow(
+                  title: 'Импорт конфигураций',
+                  value: 'Не реализован',
+                  icon: Icons.pending_outlined,
+                ),
+                const _StatusRow(
+                  title: 'Локальное хранилище секретов',
+                  value: 'Не реализовано',
+                  icon: Icons.pending_outlined,
+                ),
+                const _StatusRow(
+                  title: 'Системная интеграция',
+                  value: 'Не реализована',
+                  icon: Icons.pending_outlined,
+                ),
+                const Divider(),
+                const _SectionTitle('Диагностика устройства'),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('Локальный журнал'),
+                  subtitle: Text(
+                    'Событий: ${_events.length}. Хранение до 14 дней, максимум 100 записей.',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Очистить журнал',
+                    onPressed: _events.isEmpty ? null : _clearEvents,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ),
+                if (_events.isEmpty)
+                  const ListTile(title: Text('Записей пока нет'))
+                else
+                  ..._events.take(10).map(
+                        (event) => ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.event_note_outlined),
+                          title: Text(event.displayLabel),
+                          subtitle: Text(event.timestamp.toLocal().toString()),
+                        ),
+                      ),
+                const Divider(),
+                const _SectionTitle('Конфиденциальность'),
+                const ListTile(
+                  leading: Icon(Icons.lock_outline),
+                  title: Text('Не добавляйте секреты в отчёты и логи'),
+                  subtitle: Text(
+                    'Ссылки подписок, пароли, UUID и приватные ключи '
+                    'нельзя публиковать или помещать в репозиторий.',
+                  ),
+                  isThreeLine: true,
+                ),
+                const ListTile(
+                  leading: Icon(Icons.verified_user_outlined),
+                  title: Text('Честный статус соединения'),
+                  subtitle: Text(
+                    'Приложение не должно показывать подключение без '
+                    'подтверждения от платформенного адаптера.',
+                  ),
+                  isThreeLine: true,
+                ),
+              ],
             ),
-            const ListTile(
-              leading: Icon(Icons.verified_user_outlined),
-              title: Text('Честный статус соединения'),
-              subtitle: Text(
-                'Приложение не должно показывать подключение без '
-                'подтверждения от платформенного адаптера.',
-              ),
-              isThreeLine: true,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -244,7 +256,10 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        child: Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
       );
 }
 

@@ -7,13 +7,21 @@ import '../../core/models/connection_state.dart';
 import '../../core/models/vpn_node.dart';
 import '../../core/platform/platform_vpn.dart';
 import '../../core/platform/vpn_platform.dart';
+import '../../core/preferences/app_preferences.dart';
 import '../settings/settings_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.vpnPlatform});
+  const HomePage({
+    super.key,
+    this.vpnPlatform,
+    this.preferences,
+    this.onReduceMotionChanged,
+  });
 
   /// Optional injection point for platform adapters and deterministic tests.
   final VpnPlatform? vpnPlatform;
+  final AppPreferences? preferences;
+  final ValueChanged<bool>? onReduceMotionChanged;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -78,7 +86,10 @@ class _HomePageState extends State<HomePage> {
             tooltip: 'Настройки',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const SettingsPage(),
+                builder: (_) => SettingsPage(
+                  preferences: widget.preferences,
+                  onReduceMotionChanged: widget.onReduceMotionChanged,
+                ),
               ),
             ),
             icon: const Icon(Icons.settings_outlined),
@@ -98,10 +109,16 @@ class _HomePageState extends State<HomePage> {
                 color: isConnected ? Colors.greenAccent : Colors.blueAccent,
               ),
               const SizedBox(height: 16),
-              Text(
-                _statusTitle(_controller.state),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
+              Semantics(
+                container: true,
+                liveRegion: true,
+                label: 'Состояние подключения',
+                value: _statusTitle(_controller.state),
+                child: Text(
+                  _statusTitle(_controller.state),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -129,9 +146,11 @@ class _HomePageState extends State<HomePage> {
                       const Text('Демонстрационные узлы'),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
+                        key: const ValueKey<String>('demo-node-selector'),
                         value: _selectedNodeId,
                         isExpanded: true,
                         decoration: const InputDecoration(
+                          labelText: 'Демонстрационный узел',
                           border: OutlineInputBorder(),
                         ),
                         items: _demoNodes

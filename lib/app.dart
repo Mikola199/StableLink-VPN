@@ -1,11 +1,80 @@
 import 'package:flutter/material.dart';
+
+import 'core/accessibility/no_motion_page_transitions_builder.dart';
+import 'core/preferences/app_preferences.dart';
 import 'features/home/home_page.dart';
 
-class StableLinkApp extends StatelessWidget {
-  const StableLinkApp({super.key});
+class StableLinkApp extends StatefulWidget {
+  const StableLinkApp({super.key, this.preferences});
+
+  /// Injection point for deterministic preference tests.
+  final AppPreferences? preferences;
+
+  @override
+  State<StableLinkApp> createState() => _StableLinkAppState();
+}
+
+class _StableLinkAppState extends State<StableLinkApp>
+    with WidgetsBindingObserver {
+  late final AppPreferences _preferences;
+  bool _reduceMotion = false;
+  bool _systemReduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _systemReduceMotion = _readSystemReducedMotion();
+    _preferences = widget.preferences ?? AppPreferences();
+    _loadAccessibilityPreferences();
+  }
+
+  Future<void> _loadAccessibilityPreferences() async {
+    try {
+      final bool reduceMotion = await _preferences.loadReduceMotion();
+      if (!mounted) return;
+      setState(() => _reduceMotion = reduceMotion);
+    } catch (_) {
+      // Accessibility preference loading must never prevent app startup.
+    }
+  }
+
+  bool _readSystemReducedMotion() {
+    final features = WidgetsBinding.instance.accessibilityFeatures;
+    // Android exposes disableAnimations; iOS exposes reduceMotion.
+    return features.disableAnimations || features.reduceMotion;
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    final bool nextValue = _readSystemReducedMotion();
+    if (!mounted || _systemReduceMotion == nextValue) return;
+    setState(() => _systemReduceMotion = nextValue);
+  }
+
+  void _onReduceMotionChanged(bool value) {
+    if (!mounted || _reduceMotion == value) return;
+    setState(() => _reduceMotion = value);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final bool shouldReduceMotion = _reduceMotion || _systemReduceMotion;
+    final PageTransitionsTheme transitionsTheme = shouldReduceMotion
+        ? PageTransitionsTheme(
+            builders: <TargetPlatform, PageTransitionsBuilder>{
+              for (final TargetPlatform platform in TargetPlatform.values)
+                platform: const NoMotionPageTransitionsBuilder(),
+            },
+          )
+        : const PageTransitionsTheme();
+
     return MaterialApp(
       title: 'StableLink VPN',
       debugShowCheckedModeBanner: false,
@@ -15,9 +84,14 @@ class StableLinkApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
         useMaterial3: true,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
         scaffoldBackgroundColor: const Color(0xFF101522),
+        pageTransitionsTheme: transitionsTheme,
       ),
-      home: const HomePage(),
+      home: HomePage(
+        preferences: _preferences,
+        onReduceMotionChanged: _onReduceMotionChanged,
+      ),
     );
   }
 }

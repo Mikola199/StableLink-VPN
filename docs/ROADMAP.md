@@ -79,3 +79,14 @@
 - [x] Add regression tests for malformed records, invalid top-level payloads, type mismatch, size cap, legacy record cap and compact layout.
 - [ ] Run `dart format`, `flutter analyze`, and `flutter test` with a Flutter SDK; results remain unverified in this workspace.
 - [ ] Confirm GitHub Actions run on the remote repository.
+
+
+## Stage 8 — доступность и адаптивный интерфейс
+- [x] Применять сохранённое предпочтение уменьшенной анимации ко всем переходам приложения.
+- [x] Учитывать системные `disableAnimations` (Android) и `reduceMotion` (iOS), отслеживать изменения настроек ОС во время работы приложения.
+- [x] Сохранять платформенный стиль переходов, когда анимация разрешена.
+- [x] Добавить live-region для состояния подключения и семантические заголовки разделов настроек.
+- [x] Ограничить ширину страницы настроек для широких экранов.
+- [x] Сохранить стандартный минимальный размер интерактивных целей при компактном режиме.
+- [x] Добавить тесты глобального применения настройки, изменения системного accessibility-флага и семантики.
+- [ ] Запустить `dart format`, `flutter analyze` и `flutter test` в окружении с Flutter SDK.
