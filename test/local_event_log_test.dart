@@ -48,6 +48,110 @@ void main() {
     expect(events.single.code, DiagnosticEventCode.preferencesSaveFailed);
   });
 
+  test('skips malformed records without deleting valid history', () async {
+    final store = await SharedPreferences.getInstance();
+    await store.setString(
+      'diagnostics.events.v1',
+      jsonEncode([
+        {
+          'code': 'appStarted',
+          'timestamp': '2026-12-17T12:00:00.000Z',
+        },
+        {
+          'code': 'unknownEvent',
+          'timestamp': '2026-12-17T12:01:00.000Z',
+        },
+        {
+          'code': 'preferencesSaveFailed',
+          'timestamp': 'not-a-date',
+        },
+        {
+          'code': 'appStarted',
+          'timestamp': '2026-12-17T12:02:00.000Z',
+          'password': 'must-not-be-retained',
+        },
+        'not-an-object',
+        null,
+        {
+          'code': 'preferencesLoadFailed',
+          'timestamp': '2026-12-17T11:00:00.000Z',
+        },
+      ]),
+    );
+
+    final log = LocalEventLog(store: store);
+    final events = await log.readEvents(now: DateTime.utc(2026, 12, 17, 13));
+
+    expect(events, hasLength(2));
+    expect(events.first.code, DiagnosticEventCode.appStarted);
+    expect(events.last.code, DiagnosticEventCode.preferencesLoadFailed);
+
+    final sanitized =
+        jsonDecode(store.getString('diagnostics.events.v1')!) as List;
+    expect(sanitized, hasLength(2));
+    expect(jsonEncode(sanitized), isNot(contains('password')));
+    for (final item in sanitized) {
+      expect((item as Map).keys.toSet(), {'code', 'timestamp'});
+    }
+  });
+
+  test('trims legacy journals above the record cap when reading', () async {
+    final store = await SharedPreferences.getInstance();
+    final start = DateTime.utc(2026, 12, 17);
+    final legacyEvents = List.generate(
+      125,
+      (index) => {
+        'code': 'appStarted',
+        'timestamp': start.add(Duration(minutes: index)).toIso8601String(),
+      },
+    );
+    await store.setString('diagnostics.events.v1', jsonEncode(legacyEvents));
+
+    final log = LocalEventLog(store: store);
+    final events = await log.readEvents(
+      now: start.add(const Duration(hours: 3)),
+    );
+
+    expect(events, hasLength(LocalEventLog.maxEntries));
+    final persisted =
+        jsonDecode(store.getString('diagnostics.events.v1')!) as List;
+    expect(persisted, hasLength(LocalEventLog.maxEntries));
+    expect(events.first.timestamp, start.add(const Duration(minutes: 124)));
+  });
+
+  test('removes a journal stored with the wrong preference type', () async {
+    final store = await SharedPreferences.getInstance();
+    await store.setBool('diagnostics.events.v1', true);
+
+    final log = LocalEventLog(store: store);
+    expect(await log.readEvents(), isEmpty);
+    expect(store.getKeys(), isNot(contains('diagnostics.events.v1')));
+  });
+
+  test('removes a journal exceeding the serialized-size limit', () async {
+    final store = await SharedPreferences.getInstance();
+    await store.setString(
+      'diagnostics.events.v1',
+      List<String>.filled(
+        LocalEventLog.maxSerializedCharacters + 1,
+        ' ',
+      ).join(),
+    );
+
+    final log = LocalEventLog(store: store);
+    expect(await log.readEvents(), isEmpty);
+    expect(store.getString('diagnostics.events.v1'), isNull);
+  });
+
+  test('removes an invalid top-level journal payload', () async {
+    final store = await SharedPreferences.getInstance();
+    await store.setString('diagnostics.events.v1', '{broken-json');
+
+    final log = LocalEventLog(store: store);
+    expect(await log.readEvents(), isEmpty);
+    expect(store.getString('diagnostics.events.v1'), isNull);
+  });
+
   test('clear removes the journal', () async {
     final log = LocalEventLog();
     await log.record(DiagnosticEventCode.appStarted);

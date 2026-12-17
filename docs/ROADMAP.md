@@ -67,3 +67,15 @@
 - [x] Expose local journal read/clear controls in Settings
 - [x] Add unit tests for retention, cap, clear and safe event schema
 - [ ] Run Flutter formatter, analyzer and test suite in an environment with Flutter SDK
+
+
+## Stage 7 — audit and defensive data handling
+- [x] Recovered the Stage 6 source archive and verified the baseline commit (`6cd32f6`).
+- [x] Make journal parsing tolerant of malformed individual records without discarding valid history.
+- [x] Reject unexpected fields so journal records remain limited to event code and timestamp.
+- [x] Reapply the 100-record cap when reading legacy or oversized journals.
+- [x] Bound serialized journal size and handle wrong-type/corrupt preference values.
+- [x] Apply compact density to the Settings page and handle journal-clear failures in the UI.
+- [x] Add regression tests for malformed records, invalid top-level payloads, type mismatch, size cap, legacy record cap and compact layout.
+- [ ] Run `dart format`, `flutter analyze`, and `flutter test` with a Flutter SDK; results remain unverified in this workspace.
+- [ ] Confirm GitHub Actions run on the remote repository.

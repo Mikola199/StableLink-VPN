@@ -42,11 +42,41 @@ void main() {
     expect(await preferences.loadCompactLayout(), isTrue);
   });
 
+  testWidgets('compact layout preference changes settings density',
+      (tester) async {
+    final preferences = AppPreferences();
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsPage(preferences: preferences)),
+    );
+    await tester.pumpAndSettle();
+
+    ListView settingsList() =>
+        tester.widget<ListView>(find.byType(ListView));
+    ListTileTheme densityTheme() => tester.widget<ListTileTheme>(
+          find.ancestor(
+            of: find.byType(ListView),
+            matching: find.byType(ListTileTheme),
+          ),
+        );
+
+    expect(settingsList().padding, const EdgeInsets.all(20));
+    expect(densityTheme().data.dense, isFalse);
+
+    await tester.tap(find.text('Компактный интерфейс'));
+    await tester.pumpAndSettle();
+
+    expect(settingsList().padding, const EdgeInsets.all(12));
+    expect(densityTheme().data.dense, isTrue);
+    expect(await preferences.loadCompactLayout(), isTrue);
+  });
+
   testWidgets('shows and clears the local diagnostic journal', (tester) async {
     final log = LocalEventLog();
     await log.record(DiagnosticEventCode.appStarted);
     await tester.pumpWidget(
-      MaterialApp(home: SettingsPage(preferences: AppPreferences(), eventLog: log)),
+      MaterialApp(
+        home: SettingsPage(preferences: AppPreferences(), eventLog: log),
+      ),
     );
     await tester.pumpAndSettle();
 
