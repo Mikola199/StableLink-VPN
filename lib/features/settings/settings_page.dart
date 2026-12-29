@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/app_preferences.dart';
 import '../../core/diagnostics/app_error_reporter.dart';
 import '../../core/diagnostics/local_event_log.dart';
+import '../../core/engine/sing_box_diagnostics.dart';
 
 /// Settings page for presentation preferences and implementation transparency.
 class SettingsPage extends StatefulWidget {
@@ -10,11 +11,13 @@ class SettingsPage extends StatefulWidget {
     super.key,
     this.preferences,
     this.eventLog,
+    this.engineProcessInspector,
     this.onReduceMotionChanged,
   });
 
   final AppPreferences? preferences;
   final LocalEventLog? eventLog;
+  final EngineProcessInspector? engineProcessInspector;
   final ValueChanged<bool>? onReduceMotionChanged;
 
   @override
@@ -25,6 +28,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late final AppPreferences _preferences;
   late final LocalEventLog _eventLog;
   late final AppErrorReporter _errorReporter;
+  late final SingBoxDiagnostics _engineDiagnostics;
+  EngineDiagnosticsResult? _engineResult;
+  bool _isCheckingEngine = false;
   List<DiagnosticEvent> _events = const [];
   bool _isLoading = true;
   bool _compactLayout = false;
@@ -37,8 +43,16 @@ class _SettingsPageState extends State<SettingsPage> {
     _preferences = widget.preferences ?? AppPreferences();
     _eventLog = widget.eventLog ?? LocalEventLog();
     _errorReporter = AppErrorReporter(_eventLog);
+    _engineDiagnostics = SingBoxDiagnostics(
+      processInspector:
+          widget.engineProcessInspector ??
+          const WindowsTasklistProcessInspector(),
+    );
     _loadPreferences();
     _loadEvents();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkEngine();
+    });
   }
 
   Future<void> _loadPreferences() async {
@@ -103,6 +117,54 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => _events = events);
     } catch (_) {
       // The diagnostics panel is optional and must not break settings.
+    }
+  }
+
+  Future<void> _checkEngine() async {
+    if (!mounted || _isCheckingEngine) return;
+    setState(() => _isCheckingEngine = true);
+
+    EngineDiagnosticsResult result;
+    try {
+      // This performs a bounded version check and a read-only process query.
+      // It does not start the engine or create a network tunnel.
+      result = await _engineDiagnostics.inspect();
+    } catch (_) {
+      result = const EngineDiagnosticsResult(
+        status: EngineDiagnosticsStatus.versionCheckFailed,
+        message: 'Не удалось выполнить проверку sing-box.',
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _engineResult = result;
+      _isCheckingEngine = false;
+    });
+  }
+
+  String get _engineProcessStatusLabel {
+    if (_isCheckingEngine) return 'Проверка…';
+    switch (_engineResult?.processStatus) {
+      case EngineProcessStatus.running:
+        return 'Запущен';
+      case EngineProcessStatus.notRunning:
+        return 'Не запущен';
+      case EngineProcessStatus.unavailable:
+      case null:
+        return 'Не удалось проверить';
+    }
+  }
+
+  IconData get _engineProcessStatusIcon {
+    switch (_engineResult?.processStatus) {
+      case EngineProcessStatus.running:
+        return Icons.play_circle_outline;
+      case EngineProcessStatus.notRunning:
+        return Icons.pause_circle_outline;
+      case EngineProcessStatus.unavailable:
+      case null:
+        return Icons.help_outline;
     }
   }
 
@@ -175,9 +237,53 @@ class _SettingsPageState extends State<SettingsPage> {
                 const Divider(),
                 const _SectionTitle('Состояние функций'),
                 const _StatusRow(
-                  title: 'Сетевой движок',
-                  value: 'Не подключён',
+                  title: 'Сетевое соединение',
+                  value: 'Не запущено',
                   icon: Icons.pause_circle_outline,
+                ),
+                _StatusRow(
+                  title: 'Исполняемый файл sing-box',
+                  value: _isCheckingEngine
+                      ? 'Проверка…'
+                      : _engineResult?.isReady == true
+                      ? 'Обнаружен · ${_engineResult!.version}'
+                      : _engineResult?.message ?? 'Проверка ещё не выполнена',
+                  icon: _isCheckingEngine
+                      ? Icons.hourglass_top
+                      : _engineResult?.isReady == true
+                      ? Icons.check_circle_outline
+                      : Icons.warning_amber_outlined,
+                ),
+                _StatusRow(
+                  title: 'Процесс sing-box',
+                  value: _engineProcessStatusLabel,
+                  icon: _engineProcessStatusIcon,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.memory_outlined),
+                  title: const Text('Диагностика sing-box'),
+                  subtitle: Text(
+                    _isCheckingEngine
+                        ? 'Проверяются файл, версия и наличие процесса.'
+                        : _engineResult?.executablePath ??
+                              _engineResult?.message ??
+                              'Проверка расположения движка ещё не выполнена.',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Повторить проверку sing-box',
+                    onPressed: _isCheckingEngine ? null : _checkEngine,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ),
+                const ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text('Важно о статусе процесса'),
+                  subtitle: Text(
+                    'Наличие sing-box.exe в списке процессов не подтверждает '
+                    'сетевое соединение. Здесь отображается только факт '
+                    'запуска процесса.',
+                  ),
+                  isThreeLine: true,
                 ),
                 const _StatusRow(
                   title: 'Импорт конфигураций',
@@ -211,7 +317,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 if (_events.isEmpty)
                   const ListTile(title: Text('Записей пока нет'))
                 else
-                  ..._events.take(10).map(
+                  ..._events
+                      .take(10)
+                      .map(
                         (event) => ListTile(
                           dense: true,
                           leading: const Icon(Icons.event_note_outlined),
@@ -255,12 +363,12 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
-      );
+    padding: const EdgeInsets.only(top: 12, bottom: 4),
+    child: Semantics(
+      headingLevel: 2,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
 }
 
 class _StatusRow extends StatelessWidget {
@@ -276,8 +384,8 @@ class _StatusRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        trailing: Text(value, textAlign: TextAlign.end),
-      );
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: Text(value, textAlign: TextAlign.end),
+  );
 }

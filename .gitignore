@@ -17,3 +17,10 @@ build/
 *.sqlite3
 secrets/
 subscription_urls.txt
+
+# Local backups and generated test coverage
+*.bak
+/coverage/
+
+# Accidental terminal pager output
+/tstablelink-vpn*

@@ -26,10 +26,7 @@ void main() {
       expect(await preferences.loadReduceMotion(), isTrue);
 
       final store = await SharedPreferences.getInstance();
-      expect(store.getKeys(), {
-        'ui.compact_layout',
-        'ui.reduce_motion',
-      });
+      expect(store.getKeys(), {'ui.compact_layout', 'ui.reduce_motion'});
     });
   });
 }

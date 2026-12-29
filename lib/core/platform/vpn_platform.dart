@@ -1,4 +1,4 @@
-import '../models/vpn_node.dart';
+import '../models/vpn_connection_request.dart';
 import '../models/connection_state.dart';
 
 /// Platform boundary. Implementations must own OS-specific VPN permissions,
@@ -6,7 +6,7 @@ import '../models/connection_state.dart';
 abstract interface class VpnPlatform {
   Future<void> initialize();
 
-  Future<void> connect(VpnNode node);
+  Future<void> connect(VpnConnectionRequest request);
 
   Future<void> disconnect();
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Removes only route-transition motion while preserving the destination page.
 class NoMotionPageTransitionsBuilder extends PageTransitionsBuilder {

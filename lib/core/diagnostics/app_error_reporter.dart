@@ -15,6 +15,8 @@ class AppErrorReporter {
       _record(DiagnosticEventCode.platformInitializationFailed);
   Future<void> platformStreamFailed() =>
       _record(DiagnosticEventCode.platformStreamFailed);
+  Future<void> platformReportedConnectionError() =>
+      _record(DiagnosticEventCode.platformReportedConnectionError);
   Future<void> connectionRequestFailed() =>
       _record(DiagnosticEventCode.connectionRequestFailed);
   Future<void> disconnectionRequestFailed() =>

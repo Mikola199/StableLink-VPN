@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persists harmless presentation preferences only; never stores VPN secrets.
 class AppPreferences {
-  AppPreferences({SharedPreferences? store}) : _store = store;
+  AppPreferences({this._store});
 
   static const String _compactLayoutKey = 'ui.compact_layout';
   static const String _reduceMotionKey = 'ui.reduce_motion';

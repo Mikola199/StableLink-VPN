@@ -1,14 +1,27 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/accessibility/no_motion_page_transitions_builder.dart';
+import 'core/engine/sing_box_diagnostics.dart';
 import 'core/preferences/app_preferences.dart';
+import 'core/platform/vpn_platform.dart';
 import 'features/home/home_page.dart';
 
 class StableLinkApp extends StatefulWidget {
-  const StableLinkApp({super.key, this.preferences});
+  const StableLinkApp({
+    super.key,
+    this.preferences,
+    this.vpnPlatform,
+    this.engineProcessInspector,
+  });
 
   /// Injection point for deterministic preference tests.
   final AppPreferences? preferences;
+
+  /// Optional VPN platform adapter for deterministic tests.
+  final VpnPlatform? vpnPlatform;
+
+  /// Optional process inspector for deterministic widget tests.
+  final EngineProcessInspector? engineProcessInspector;
 
   @override
   State<StableLinkApp> createState() => _StableLinkAppState();
@@ -40,7 +53,8 @@ class _StableLinkAppState extends State<StableLinkApp>
   }
 
   bool _readSystemReducedMotion() {
-    final features = WidgetsBinding.instance.accessibilityFeatures;
+    final features =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
     // Android exposes disableAnimations; iOS exposes reduceMotion.
     return features.disableAnimations || features.reduceMotion;
   }
@@ -89,7 +103,9 @@ class _StableLinkAppState extends State<StableLinkApp>
         pageTransitionsTheme: transitionsTheme,
       ),
       home: HomePage(
+        vpnPlatform: widget.vpnPlatform,
         preferences: _preferences,
+        engineProcessInspector: widget.engineProcessInspector,
         onReduceMotionChanged: _onReduceMotionChanged,
       ),
     );

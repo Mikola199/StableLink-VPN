@@ -14,26 +14,39 @@ concurrency:
   group: flutter-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  FLUTTER_VERSION: "3.50.3"
+  SING_BOX_SHA256: "60B7336156E510111D69EBE58A82D3CEF4F96450EE1C4AA65927BD2C4BF4F663"
+
 jobs:
   analyze-and-test:
+    name: Analyze and test (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - name: Resolve dependencies
-        run: flutter pub get
+
+      - name: Resolve dependencies from lockfile
+        run: flutter pub get --enforce-lockfile
+
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed .
+
       - name: Analyze project
         run: flutter analyze
+
       - name: Run tests with coverage
         run: flutter test --coverage
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,4 +54,69 @@ jobs:
           name: flutter-coverage
           path: coverage/lcov.info
           if-no-files-found: ignore
+          retention-days: 7
+
+  windows-release:
+    name: Windows Release build
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Resolve dependencies from lockfile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Verify source sing-box SHA256
+        shell: pwsh
+        run: |
+          $Path = "third_party/sing-box/windows-x64/sing-box.exe"
+          if (!(Test-Path $Path)) {
+            throw "Source sing-box.exe is missing."
+          }
+
+          $Actual = (Get-FileHash $Path -Algorithm SHA256).Hash
+          if ($Actual -ne $env:SING_BOX_SHA256) {
+            throw "Source sing-box SHA256 mismatch: $Actual"
+          }
+
+      - name: Build Windows Release
+        run: flutter build windows --release --no-pub
+
+      - name: Verify Release bundle
+        shell: pwsh
+        run: |
+          $Root = "build/windows/x64/runner/Release"
+          $Exe = Join-Path $Root "stablelink_vpn.exe"
+          $SingBox = Join-Path $Root "third_party/sing-box/windows-x64/sing-box.exe"
+          $License = Join-Path $Root "third_party/sing-box/windows-x64/LICENSE"
+
+          foreach ($Path in @($Exe, $SingBox, $License)) {
+            if (!(Test-Path $Path)) {
+              throw "Required Release artifact is missing: $Path"
+            }
+          }
+
+          $Actual = (Get-FileHash $SingBox -Algorithm SHA256).Hash
+          if ($Actual -ne $env:SING_BOX_SHA256) {
+            throw "Packaged sing-box SHA256 mismatch: $Actual"
+          }
+
+          Write-Host "Windows Release bundle verified."
+          Write-Host "sing-box SHA256: $Actual"
+
+      - name: Upload Windows Release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: stablelink-windows-release
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
           retention-days: 7

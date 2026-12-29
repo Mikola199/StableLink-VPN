@@ -1,0 +1,14 @@
+StableLink widget test replacement
+
+Replaces the complete test/widget_test.dart file.
+Change: the subscription-import and connect actions are scrolled into view
+before tapping because HomePage uses a lazily-built ListView.
+
+No application source files, dependencies, lockfiles, or native files are changed.
+Before applying, the PowerShell command creates a timestamped backup of the
+existing test/widget_test.dart and then replaces it from this archive.
+
+After applying:
+  flutter test test/widget_test.dart
+  flutter test
+  flutter analyze

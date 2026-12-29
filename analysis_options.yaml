@@ -1,3 +1,8 @@
+analyzer:
+  exclude:
+    - build/**
+    - windows/**
+
 include: package:flutter_lints/flutter.yaml
 
 linter:
@@ -6,3 +11,4 @@ linter:
     always_declare_return_types: true
     cancel_subscriptions: true
     close_sinks: true
+    prefer_initializing_formals: false
